@@ -1,4 +1,4 @@
-# CYD Weather Station — PlatformIO test port
+# CYD Weather Station — PlatformIO port
 
 This is a PlatformIO conversion of AndroidCrypto's ESP32 CYD Weather Station
 with three-day forecast. It is prepared for the two CYD boards verified with
@@ -13,7 +13,7 @@ TFT_eSPI's installed `User_Setup` files**.
 
 ## Before building
 
-Open `include/WeatherConfig.h` and replace:
+Copy `include/WeatherConfig.example.h` to `include/WeatherConfig.h`, then replace:
 
 - `YOUR_WIFI_NAME`
 - `YOUR_WIFI_PASSWORD`
