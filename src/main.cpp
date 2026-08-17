@@ -55,7 +55,8 @@
 //#define RANDOM_LOCATION // Test only, selects random weather location every refresh
 //#define FORMAT_LittleFS   // Wipe LittleFS and all files!
 
-const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.0";
+//const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.0";
+const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.1";
 
 #include <FS.h>
 #include <LittleFS.h>
@@ -455,10 +456,19 @@ void drawCurrentWeather() {
   // tft.drawString(weatherText, 230, 136);
   tft.setTextPadding(tft.textWidth("88.88 inHg"));
   tft.drawString(weatherText, 238, 136);
-  int windAngle = (forecast->wind_deg[0] + 22.5) / 45;
+  //int windAngle = (forecast->wind_deg[0] + 22.5) / 45;
+  //if (windAngle > 7) windAngle = 0;
+  //String wind[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+  //ui.drawBmp("/wind/" + wind[windAngle] + ".bmp", 101, 86);
+    int windAngle = (forecast->wind_deg[0] + 22.5) / 45;
   if (windAngle > 7) windAngle = 0;
   String wind[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-  ui.drawBmp("/wind/" + wind[windAngle] + ".bmp", 101, 86);
+
+  // OpenWeather reports the direction the wind comes FROM.
+  // The legacy bitmaps point where the air is going, so select the
+  // opposite bitmap to make the pointer indicate the wind source.
+  int windPointerAngle = (windAngle + 4) % 8;
+  ui.drawBmp("/wind/" + wind[windPointerAngle] + ".bmp", 101, 86);
 
   drawSeparator(153);
 
