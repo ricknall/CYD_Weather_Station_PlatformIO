@@ -55,8 +55,7 @@
 //#define RANDOM_LOCATION // Test only, selects random weather location every refresh
 //#define FORMAT_LittleFS   // Wipe LittleFS and all files!
 
-//const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.0";
-const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.1";
+const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.2-test1";
 
 #include <FS.h>
 #include <LittleFS.h>
@@ -127,6 +126,7 @@ void drawForecastDetail(uint16_t x, uint16_t y, uint8_t dayIndex);
 const char* getMeteoconIcon(uint16_t id, bool today);
 void drawAstronomy();
 void drawSeparator(uint16_t y);
+void drawWindPointer(float windDegrees);
 void fillSegment(int x, int y, int start_angle, int sub_angle, int r, unsigned int colour);
 String strDate(time_t unixTime);
 String strTime(time_t unixTime);
@@ -322,12 +322,11 @@ void updateData() {
     tft.setTextDatum(TR_DATUM);
     tft.setTextColor(TFT_YELLOW, TFT_BLACK);
 
-    // Font ASCII code 0xB0 is a degree symbol, but o used instead in small font
     tft.setTextPadding(tft.textWidth(" -88"));  // Max width of values
 
     String weatherText = "";
     weatherText = String(forecast->temp[0], 0);  // Make it integer temperature
-    tft.drawString(weatherText, 215, 95);        //  + "°" symbol is big... use o in small font
+    tft.drawString(weatherText, 215, 95);
     tft.unloadFont();
   } else {
     Serial.println("Failed to get weather");
@@ -424,10 +423,14 @@ void drawCurrentWeather() {
   tft.drawString(weatherText.substring(splitPoint), xpos, 86);
 
   tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-  tft.setTextDatum(TR_DATUM);
   tft.setTextPadding(0);
-  if (units == "metric") tft.drawString("oC", 237, 95);
-  else tft.drawString("oF", 237, 95);
+
+  // Draw the degree mark ourselves so it sits tightly against the large
+  // temperature, while leaving a deliberate space before the unit letter.
+  tft.fillRect(216, 92, 24, 22, TFT_BLACK);
+  tft.drawCircle(220, 99, 2, TFT_YELLOW);
+  tft.setTextDatum(TL_DATUM);
+  tft.drawString(units == "metric" ? "C" : "F", 229, 95);
 
   //Temperature large digits added in updateData() to save swapping font here
 
@@ -456,19 +459,7 @@ void drawCurrentWeather() {
   // tft.drawString(weatherText, 230, 136);
   tft.setTextPadding(tft.textWidth("88.88 inHg"));
   tft.drawString(weatherText, 238, 136);
-  //int windAngle = (forecast->wind_deg[0] + 22.5) / 45;
-  //if (windAngle > 7) windAngle = 0;
-  //String wind[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-  //ui.drawBmp("/wind/" + wind[windAngle] + ".bmp", 101, 86);
-    int windAngle = (forecast->wind_deg[0] + 22.5) / 45;
-  if (windAngle > 7) windAngle = 0;
-  String wind[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-
-  // OpenWeather reports the direction the wind comes FROM.
-  // The legacy bitmaps point where the air is going, so select the
-  // opposite bitmap to make the pointer indicate the wind source.
-  int windPointerAngle = (windAngle + 4) % 8;
-  ui.drawBmp("/wind/" + wind[windPointerAngle] + ".bmp", 101, 86);
+  drawWindPointer(forecast->wind_deg[0]);
 
   drawSeparator(153);
 
@@ -634,6 +625,60 @@ const char* getMeteoconIcon(uint16_t id, bool today) {
 // if you don't want separators, comment out the tft-line
 void drawSeparator(uint16_t y) {
   tft.drawFastHLine(10, y, 240 - 2 * 10, 0x4228);
+}
+
+/***************************************************************************************
+**                          Draw exact wind-source pointer
+***************************************************************************************/
+void drawWindPointer(float windDegrees) {
+  constexpr int16_t cx = 126;
+  constexpr int16_t cy = 111;
+  constexpr int16_t outerRadius = 24;
+
+  // OpenWeather bearings are meteorological: the direction the wind comes FROM,
+  // clockwise from north. Draw that bearing directly instead of rounding it to
+  // one of the old eight bitmap images.
+  while (windDegrees < 0.0f) windDegrees += 360.0f;
+  while (windDegrees >= 360.0f) windDegrees -= 360.0f;
+
+  // Match the old 50 x 50 bitmap footprint exactly so the wind-speed line at
+  // y=136 is not disturbed.
+  tft.fillRect(101, 86, 50, 50, TFT_BLACK);
+  tft.drawCircle(cx, cy, outerRadius, TFT_CYAN);
+  tft.drawCircle(cx, cy, outerRadius - 1, 0x4228);
+
+  // Eight quiet reference ticks retain the useful compass-rose context.
+  for (int angle = 0; angle < 360; angle += 45) {
+    const float radians = angle * DEG_TO_RAD;
+    const float ux = sinf(radians);
+    const float uy = -cosf(radians);
+    const int16_t x1 = lroundf(cx + ux * 19);
+    const int16_t y1 = lroundf(cy + uy * 19);
+    const int16_t x2 = lroundf(cx + ux * 23);
+    const int16_t y2 = lroundf(cy + uy * 23);
+    tft.drawLine(x1, y1, x2, y2, TFT_LIGHTGREY);
+  }
+
+  const float radians = windDegrees * DEG_TO_RAD;
+  const float ux = sinf(radians);
+  const float uy = -cosf(radians);
+  const float px = -uy;
+  const float py = ux;
+
+  const int16_t tipX = lroundf(cx + ux * 18);
+  const int16_t tipY = lroundf(cy + uy * 18);
+  const int16_t tailX = lroundf(cx - ux * 13);
+  const int16_t tailY = lroundf(cy - uy * 13);
+  const int16_t baseX = lroundf(cx + ux * 5);
+  const int16_t baseY = lroundf(cy + uy * 5);
+  const int16_t leftX = lroundf(baseX + px * 6);
+  const int16_t leftY = lroundf(baseY + py * 6);
+  const int16_t rightX = lroundf(baseX - px * 6);
+  const int16_t rightY = lroundf(baseY - py * 6);
+
+  tft.drawLine(tailX, tailY, tipX, tipY, TFT_WHITE);
+  tft.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY, TFT_GREEN);
+  tft.fillCircle(cx, cy, 2, TFT_WHITE);
 }
 
 /***************************************************************************************
