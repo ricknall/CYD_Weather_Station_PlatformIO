@@ -55,7 +55,7 @@
 //#define RANDOM_LOCATION // Test only, selects random weather location every refresh
 //#define FORMAT_LittleFS   // Wipe LittleFS and all files!
 
-const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.2-test1";
+const char* PROGRAM_VERSION = "CYD Weather Station PlatformIO 0.4.2";
 
 #include <FS.h>
 #include <LittleFS.h>
